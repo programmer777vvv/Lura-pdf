@@ -1,0 +1,10 @@
+{
+  "name": "تصدير سطور PDF",
+  "short_name": "تصدير PDF",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#eceae4",
+  "theme_color": "#1f2933",
+  "dir": "rtl",
+  "lang": "ar"
+}

@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    :root {
+      --bg-main: #f4f2ec;
+      --bg-side: #fbfaf7;
+      --ink: #131c26;
+      --muted: #5a6775;
+      --line: #dad4c8;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.14);
+      --side-w: 292px;
+      --font-ui: "IBM Plex Sans Arabic", "Cairo", "Segoe UI", Tahoma, sans-serif;
+      --font-display: "Cairo", "IBM Plex Sans Arabic", sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100dvh;
+      background: var(--bg-main);
+      color: var(--ink);
+      font-family: var(--font-ui);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      position: relative;
+      min-height: 100dvh;
+      width: 100%;
+    }
+
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 34, 0.42);
+      backdrop-filter: blur(3px);
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    .app.drawer-open .backdrop {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sidebar {
+      direction: rtl;
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: min(88vw, var(--side-w));
+      background: linear-gradient(180deg, #fcfbf8 0%, #f5f3ed 100%);
+      border-right: 1px solid var(--line);
+      box-shadow: 16px 0 42px rgba(15, 23, 34, 0.16);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(-100%);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .app.drawer-open .sidebar {
+      transform: translateX(0);
+    }
+
+    .side-head {
+      height: 62px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.7);
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      background: #ffffff;
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 19px;
+      font-weight: 800;
+      transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease;
+    }
+
+    .icon-btn:hover { background: #f2efe8; border-color: var(--ink); }
+    .icon-btn:active { transform: scale(0.96); }
+    .icon-btn svg { width: 18px; height: 18px; stroke: currentColor; }
+
+    .new-chat-btn {
+      flex: 1;
+      height: 38px;
+      border: 1px solid var(--ink);
+      background: linear-gradient(135deg, #162230 0%, #26384d 100%);
+      color: #ffffff;
+      border-radius: 11px;
+      padding: 0 12px;
+      font-family: var(--font-display);
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 6px 16px rgba(19, 28, 38, 0.16);
+      transition: transform 0.14s ease, filter 0.16s ease;
+    }
+
+    .new-chat-btn:hover { filter: brightness(1.06); }
+    .new-chat-btn:active { transform: scale(0.98); }
+
+    .side-body {
+      flex: 1;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+      padding: 0 4px 6px;
+    }
+
+    .sec-head a { color: var(--accent); text-decoration: none; font-weight: 700; }
+    .conv-list, .dept-list { display: flex; flex-direction: column; gap: 7px; }
+
+    .conv-item {
+      width: 100%;
+      border: 1px solid #e3ddd1;
+      background: #ffffff;
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 10px 12px;
+      text-align: right;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.14s ease;
+    }
+
+    .conv-item:hover { border-color: #9aa7b5; }
+    .conv-item.active {
+      background: linear-gradient(135deg, #eef6fc 0%, #f8fbfe 100%);
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px rgba(2, 132, 199, 0.25);
+    }
+
+    .conv-item strong {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .conv-item span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .divider { height: 1px; background: var(--line); }
+
+    .dept-btn {
+      width: 100%;
+      border: 1px solid #e2ddd3;
+      background: #ffffff;
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: right;
+      transition: border-color 0.16s ease, background-color 0.16s ease;
+    }
+
+    .dept-btn.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+
+    .dept-text strong { display: block; font-family: var(--font-display); font-size: 13px; font-weight: 800; }
+    .dept-text span { display: block; font-size: 11px; opacity: 0.74; }
+
+    .main {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(2, 132, 199, 0.08), transparent 42%),
+        radial-gradient(circle at 80% 18%, rgba(255, 255, 255, 0.9), transparent 55%),
+        var(--bg-main);
+    }
+
+    .topbar {
+      direction: ltr;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      height: 62px;
+      padding: 0 18px;
+      background: rgba(251, 250, 247, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .top-left { display: flex; align-items: center; gap: 10px; }
+
+    .status-pill {
+      direction: rtl;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 800;
+      background: #ffffff;
+      border: 1px solid var(--line);
+      padding: 6px 13px;
+      border-radius: 999px;
+      box-shadow: 0 2px 8px rgba(19, 28, 38, 0.04);
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+
+    .ctx-badge {
+      direction: rtl;
+      font-family: var(--font-display);
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--ink);
+      background: #ffffff;
+      border: 1px solid var(--line);
+      padding: 6px 13px;
+      border-radius: 999px;
+    }
+
+    .workspace {
+      width: 100%;
+      max-width: 840px;
+      margin: 0 auto;
+      padding: 24px 18px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      flex: 1;
+    }
+
+    .hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+      padding: 12px 16px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid rgba(218, 212, 200, 0.75);
+      box-shadow: 0 12px 30px rgba(19, 28, 38, 0.04);
+    }
+
+    .hero.compact {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: right;
+      gap: 14px;
+      padding: 10px 16px;
+      border-radius: 18px;
+    }
+
+    .spox-svg {
+      width: 112px;
+      height: 112px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 12px 20px rgba(2, 132, 199, 0.18));
+      transition: width 0.2s ease, height 0.2s ease;
+    }
+
+    .hero.compact .spox-svg { width: 46px; height: 46px; filter: none; }
+
+    .hero h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: -0.3px;
+    }
+
+    .hero.compact h1 { font-size: 16.5px; }
+    .hero p { margin: 0; font-size: 13.5px; color: var(--muted); max-width: 460px; line-height: 1.6; }
+    .hero.compact p { display: none; }
+
+    .chat { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 140px; }
+
+    .msg {
+      padding: 13px 16px;
+      border-radius: 18px;
+      max-width: 86%;
+      white-space: pre-wrap;
+      line-height: 1.7;
+      font-size: 14.5px;
+    }
+
+    .msg.user {
+      align-self: flex-start;
+      background: linear-gradient(135deg, #131c26 0%, #24364a 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(19, 28, 38, 0.14);
+    }
+
+    .msg.ai {
+      align-self: flex-end;
+      background: #ffffff;
+      border: 1px solid var(--line);
+      box-shadow: 0 4px 14px rgba(19, 28, 38, 0.04);
+    }
+
+    .actions-box {
+      align-self: flex-end;
+      max-width: 88%;
+      background: #ffffff;
+      border: 1px dashed var(--accent);
+      border-radius: 14px;
+      padding: 13px 15px;
+      font-size: 13px;
+    }
+
+    .exec-btn {
+      margin-top: 10px;
+      border: 1px solid var(--ink);
+      background: var(--ink);
+      color: #ffffff;
+      border-radius: 10px;
+      padding: 7px 15px;
+      font-family: var(--font-display);
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .composer-card {
+      position: sticky;
+      bottom: 14px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 13px 15px;
+      box-shadow: 0 16px 36px rgba(19, 28, 38, 0.09);
+      z-index: 12;
+    }
+
+    .composer-card:focus-within { border-color: var(--accent); }
+
+    .composer-card textarea {
+      width: 100%;
+      min-height: 54px;
+      max-height: 180px;
+      resize: none;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--font-ui);
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    .composer-foot {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #efece6;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .chip {
+      border: 1px solid var(--line);
+      background: #faf9f6;
+      color: #2b3846;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .chip:hover { border-color: var(--accent); background: #f1f8fd; }
+
+    .actions-row { display: flex; gap: 8px; align-items: center; }
+
+    .circle-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: #f6f5f1;
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .circle-btn svg { width: 19px; height: 19px; stroke: currentColor; }
+
+    .send-circle {
+      border-color: var(--ink);
+      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+      color: #ffffff;
+      box-shadow: 0 8px 18px rgba(2, 132, 199, 0.28);
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="appShell">
+    <div class="backdrop" id="backdrop"></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="الشريط الجانبي">
+      <div class="side-head">
+        <button type="button" class="icon-btn" id="closeBtn" aria-label="إغلاق">×</button>
+        <button type="button" class="new-chat-btn" id="newChatBtn">
+          <span>+</span>
+          <span>محادثة جديدة</span>
+        </button>
+      </div>
+
+      <div class="side-body">
+        <div class="conv-section">
+          <div class="sec-head">
+            <span>المحادثات</span>
+            <a href="./index.html">الرئيسية</a>
+          </div>
+          <div class="conv-list" id="convList"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div>
+          <div class="sec-head"><span>الأقسام</span></div>
+          <div class="dept-list" id="deptList">
+            <button type="button" class="dept-btn active" data-type="sales">
+              <span class="dept-text"><strong>المبيعات</strong><span>ملخص وحركة البيع</span></span>
+            </button>
+            <button type="button" class="dept-btn" data-type="missing">
+              <span class="dept-text"><strong>الناقص</strong><span>توقع النواقص والطلبات</span></span>
+            </button>
+            <button type="button" class="dept-btn" data-type="accounts">
+              <span class="dept-text"><strong>الحساب</strong><span>تدقيق الفروق والتكرار</span></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="main">
+      <header class="topbar">
+        <div class="top-left">
+          <button type="button" class="icon-btn" id="openBtn" aria-label="فتح القائمة">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round">
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="18" x2="20" y2="18" />
+            </svg>
+          </button>
+          <div class="status-pill"><span class="pulse-dot"></span><span>Spox AI</span></div>
+        </div>
+        <span class="ctx-badge" id="activeCtxBadge">المبيعات</span>
+      </header>
+
+      <div class="workspace">
+        <div class="hero" id="hero">
+          <svg class="spox-svg" viewBox="0 0 140 140" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="spoxShell" x1="28" y1="30" x2="112" y2="118" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#2c3e52" />
+                <stop offset="55%" stop-color="#17222f" />
+                <stop offset="100%" stop-color="#0d141d" />
+              </linearGradient>
+              <linearGradient id="visorGlow" x1="38" y1="54" x2="102" y2="86" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.32" />
+                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.08" />
+              </linearGradient>
+              <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.24" />
+                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <circle cx="70" cy="74" r="56" fill="url(#halo)" />
+            <line x1="70" y1="18" x2="70" y2="35" stroke="#2c3e52" stroke-width="4.5" stroke-linecap="round" />
+            <circle cx="70" cy="14" r="7.5" fill="#0ea5e9" />
+            <circle cx="70" cy="14" r="3" fill="#e0f2fe" />
+            <rect x="17" y="64" width="12" height="28" rx="6" fill="#334155" />
+            <rect x="111" y="64" width="12" height="28" rx="6" fill="#334155" />
+            <rect x="29" y="36" width="82" height="76" rx="28" fill="url(#spoxShell)" stroke="#475569" stroke-width="1.5" />
+            <rect x="39" y="51" width="62" height="36" rx="16" fill="#0b121a" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.5" />
+            <rect x="39" y="51" width="62" height="36" rx="16" fill="url(#visorGlow)" />
+            <ellipse cx="55" cy="69" rx="7.5" ry="9" fill="#38bdf8" />
+            <circle cx="52.5" cy="65.5" r="2.6" fill="#f0f9ff" />
+            <ellipse cx="85" cy="69" rx="7.5" ry="9" fill="#38bdf8" />
+            <circle cx="82.5" cy="65.5" r="2.6" fill="#f0f9ff" />
+            <path d="M56 96.5c6.5 6 21.5 6 28 0" stroke="#7dd3fc" stroke-width="3.6" stroke-linecap="round" />
+          </svg>
+          <h1>Spox AI</h1>
+          <p>مراجعة الحسابات، توقع النواقص، قراءة الفواتير، وتنفيذ الأوامر فوراً.</p>
+        </div>
+
+        <main id="chat" class="chat"></main>
+
+        <form id="form" class="composer-card">
+          <textarea id="prompt" rows="2" placeholder="اسأل Spox AI أو اكتب أمر سريع..."></textarea>
+          <div class="composer-foot">
+            <div class="chips">
+              <button type="button" class="chip" data-cmd="ملخص امبارح">ملخص امبارح</button>
+              <button type="button" class="chip" data-cmd="راجع الحساب">راجع الحساب</button>
+              <button type="button" class="chip" data-cmd="توقع النواقص">توقع النواقص</button>
+            </div>
+            <div class="actions-row">
+              <input id="imgFile" type="file" accept="image/*" hidden>
+              <button type="button" class="circle-btn" id="pickImg" title="رفع صورة" aria-label="رفع صورة">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="3" />
+                  <circle cx="9" cy="10" r="1.6" />
+                  <path d="m21 15-5-5L5 20" />
+                </svg>
+              </button>
+              <button type="submit" class="circle-btn send-circle" title="إرسال" aria-label="إرسال">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 19V5" />
+                  <path d="m5 12 7-7 7 7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const appShell = document.getElementById("appShell");
+      const openBtn = document.getElementById("openBtn");
+      const closeBtn = document.getElementById("closeBtn");
+      const backdrop = document.getElementById("backdrop");
+
+      function openDrawer() { appShell.classList.add("drawer-open"); }
+      function closeDrawer() { appShell.classList.remove("drawer-open"); }
+
+      openBtn.addEventListener("click", openDrawer);
+      closeBtn.addEventListener("click", closeDrawer);
+      backdrop.addEventListener("click", closeDrawer);
+
+      const chat = document.getElementById("chat");
+      const form = document.getElementById("form");
+      const promptInput = document.getElementById("prompt");
+      const imgFile = document.getElementById("imgFile");
+      const pickImg = document.getElementById("pickImg");
+      const hero = document.getElementById("hero");
+      const activeCtxBadge = document.getElementById("activeCtxBadge");
+      const deptButtons = [...document.querySelectorAll(".dept-btn")];
+      const chips = [...document.querySelectorAll(".chip")];
+      const convList = document.getElementById("convList");
+      const newChatBtn = document.getElementById("newChatBtn");
+
+      const STORAGE_KEY = "spox_chats_v7";
+      const ctxLabels = { sales: "المبيعات", missing: "الناقص", accounts: "الحساب" };
+
+      let currentType = "sales";
+      let chats = loadChats();
+      let activeChatId = chats[0]?.id || createEmptyChat(false).id;
+
+      function loadChats() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+          return Array.isArray(raw) ? raw : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveChats() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+        } catch {}
+      }
+
+      function createEmptyChat(shouldCloseDrawer = true) {
+        const idx = chats.length + 1;
+        const item = {
+          id: String(Date.now()) + "_" + Math.random().toString(36).slice(2, 6),
+          title: `محادثة جديدة #${idx}`,
+          type: currentType,
+          messages: [],
+          actions: []
+        };
+        chats.unshift(item);
+        activeChatId = item.id;
+        saveChats();
+        renderConvList();
+        renderChat();
+        syncDeptUI();
+        if (shouldCloseDrawer) closeDrawer();
+        return item;
+      }
+
+      function getActiveChat() {
+        if (!chats.length) return createEmptyChat(false);
+        return chats.find(c => c.id === activeChatId) || chats[0];
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+      }
+
+      function syncDeptUI() {
+        deptButtons.forEach(b => b.classList.toggle("active", b.dataset.type === currentType));
+        activeCtxBadge.textContent = ctxLabels[currentType] || "المبيعات";
+      }
+
+      function renderConvList() {
+        convList.innerHTML = "";
+        chats.forEach(c => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `conv-item ${c.id === activeChatId ? "active" : ""}`;
+          btn.innerHTML = `<strong>${escapeHtml(c.title)}</strong><span>${ctxLabels[c.type] || "المبيعات"} • ${c.messages.length} رسائل</span>`;
+          btn.onclick = () => {
+            activeChatId = c.id;
+            currentType = c.type || "sales";
+            syncDeptUI();
+            renderChat();
+            renderConvList();
+            closeDrawer();
+          };
+          convList.appendChild(btn);
+        });
+      }
+
+      function renderActionsBox(actions) {
+        const box = document.createElement("div");
+        box.className = "actions-box";
+        box.textContent = "خطة تنفيذ جاهزة: " + JSON.stringify(actions);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "exec-btn";
+        btn.textContent = "تنفيذ";
+        btn.onclick = () => {
+          btn.disabled = true;
+          btn.textContent = "تم التنفيذ";
+          const current = getActiveChat();
+          current.actions = [];
+          saveChats();
+        };
+        box.appendChild(document.createElement("br"));
+        box.appendChild(btn);
+        chat.appendChild(box);
+      }
+
+      function renderChat() {
+        const current = getActiveChat();
+        chat.innerHTML = "";
+        hero.classList.toggle("compact", current.messages.length > 0);
+        current.messages.forEach(m => {
+          const div = document.createElement("div");
+          div.className = `msg ${m.who}`;
+          div.textContent = m.text;
+          chat.appendChild(div);
+        });
+        if (current.actions && current.actions.length) renderActionsBox(current.actions);
+      }
+
+      function appendMessage(text, who) {
+        const current = getActiveChat();
+        current.messages.push({ who, text });
+        if (who === "user" && current.title.startsWith("محادثة جديدة")) current.title = text.slice(0, 30);
+        current.type = currentType;
+        saveChats();
+        renderConvList();
+        renderChat();
+        chat.lastElementChild?.scrollIntoView({ behavior: "smooth", block: "end" });
+      }
+
+      deptButtons.forEach(btn => {
+        btn.addEventListener("click", () => {
+          currentType = btn.dataset.type;
+          const current = getActiveChat();
+          current.type = currentType;
+          saveChats();
+          syncDeptUI();
+          renderConvList();
+          closeDrawer();
+        });
+      });
+
+      chips.forEach(chip => {
+        chip.addEventListener("click", () => {
+          promptInput.value = chip.dataset.cmd;
+          promptInput.focus();
+        });
+      });
+
+      newChatBtn.addEventListener("click", () => {
+        createEmptyChat(true);
+        promptInput.focus();
+      });
+
+      promptInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          form.requestSubmit();
+        }
+      });
+
+      pickImg.addEventListener("click", () => imgFile.click());
+
+      imgFile.addEventListener("change", async () => {
+        const file = imgFile.files?.[0];
+        if (!file) return;
+        appendMessage(`رفع صورة: ${file.name}`, "user");
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("message", promptInput.value);
+        fd.append("current_type", currentType);
+        fd.append("auto_execute", "true");
+
+        try {
+          const res = await fetch("/ai/ocr-ask", { method: "POST", body: fd });
+          const data = await res.json();
+          const current = getActiveChat();
+          current.actions = data.actions || [];
+          saveChats();
+          appendMessage(data.reply || "تمت القراءة", "ai");
+        } catch {
+          appendMessage("تعذر الاتصال بسيرفر Spox على /ai/ocr-ask.", "ai");
+        }
+        imgFile.value = "";
+      });
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = promptInput.value.trim();
+        if (!text) return;
+        appendMessage(text, "user");
+        promptInput.value = "";
+
+        try {
+          const res = await fetch("/ai/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt: text, current_type: currentType, auto_execute: true })
+          });
+          const data = await res.json();
+          const current = getActiveChat();
+          current.actions = data.actions || [];
+          saveChats();
+          appendMessage(data.reply || "لا يوجد رد", "ai");
+        } catch {
+          appendMessage("تعذر الاتصال بسيرفر Spox على /ai/run.", "ai");
+        }
+      });
+
+      syncDeptUI();
+      renderConvList();
+      renderChat();
+    })();
+  </script>
+</body>
+</html>

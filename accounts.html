@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>الحساب - Lura PDF</title>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background: #e9e6df;
+      color: #1f242b;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      font-weight: bold;
+    }
+
+    .page {
+      max-width: 1200px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      background: #f4f2ec;
+      border-inline: 1px solid #d5d1c7;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      padding: 14px 20px;
+      background: #f7f6f2;
+      border-bottom: 1px solid #d5d1c7;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .btn {
+      padding: 9px 14px;
+      border-radius: 7px;
+      border: 1px solid #c5c0b5;
+      background: #ffffff;
+      color: #1f242b;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .btn:hover {
+      background: #eceae3;
+    }
+
+    .btn-primary {
+      background: #1f2933;
+      color: #ffffff;
+      border-color: #161d24;
+    }
+
+    .btn-primary:hover {
+      background: #2f3d4c;
+    }
+
+    .btn-danger {
+      background: #fff5f5;
+      color: #991b1b;
+      border-color: #e4b8b8;
+    }
+
+    .btn-danger:hover {
+      background: #fee2e2;
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+
+    .content {
+      padding: 18px;
+      flex: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .loader-wrap {
+      flex: 1;
+      min-height: 55dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      transition: opacity 0.25s ease;
+    }
+
+    .loader-wrap.is-hidden {
+      display: none;
+    }
+
+    .spinner-svg {
+      width: 44px;
+      height: 44px;
+      animation: spin 0.9s linear infinite;
+    }
+
+    .spinner-track {
+      stroke: rgba(0, 0, 0, 0.12);
+    }
+
+    .spinner-head {
+      stroke: #000000;
+      stroke-linecap: round;
+      stroke-dasharray: 80, 200;
+      stroke-dashoffset: 0;
+      animation: dash 1.4s ease-in-out infinite;
+    }
+
+    @keyframes spin {
+      100% {
+        transform: rotate(360deg);
+      }
+    }
+
+    @keyframes dash {
+      0% {
+        stroke-dasharray: 1, 200;
+        stroke-dashoffset: 0;
+      }
+
+      50% {
+        stroke-dasharray: 90, 200;
+        stroke-dashoffset: -35px;
+      }
+
+      100% {
+        stroke-dasharray: 90, 200;
+        stroke-dashoffset: -124px;
+      }
+    }
+
+    @keyframes paperFadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.985);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .sheets-grid {
+      display: none;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+      gap: 16px;
+      direction: ltr;
+    }
+
+    .sheets-grid.is-visible {
+      display: grid;
+    }
+
+    .paper-card {
+      direction: rtl;
+      background: #ffffff;
+      border: 1px solid #cfc9bd;
+      border-radius: 6px;
+      min-height: 250px;
+      padding: 18px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 2px 0 #d6d1c6;
+      opacity: 0;
+      animation: paperFadeUp 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      transition: border-color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .paper-card:hover {
+      border-color: #1f2933;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 0 #c9c3b6, 0 12px 22px rgba(15, 23, 42, 0.08);
+    }
+
+    .paper-top {
+      display: flex;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #1f2933;
+      font-weight: 800;
+    }
+
+    .paper-date {
+      font-size: 12px;
+      color: #475569;
+      text-align: left;
+    }
+
+    .paper-preview {
+      flex: 1;
+      border: 1px solid #e2ddd2;
+      background: #fcfbf8;
+      padding: 10px;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .paper-foot {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px dashed #d5d1c7;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .paper-foot-count {
+      text-align: right;
+    }
+
+    .paper-foot-total {
+      text-align: left;
+    }
+
+    .editor-view {
+      display: none;
+    }
+
+    .editor-view.is-open {
+      display: block;
+      animation: paperFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .sheet-box {
+      background: #ffffff;
+      border: 1px solid #cfc9bd;
+      border-radius: 6px;
+      padding: 20px;
+      box-shadow: 0 2px 0 #d6d1c6;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #1f2933;
+    }
+
+    .add-box {
+      background: #f9f8f4;
+      border: 1px solid #d9d5cb;
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .add-row {
+      display: grid;
+      grid-template-columns: 1fr 160px auto;
+      gap: 8px;
+    }
+
+    .input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 7px;
+      border: 1px solid #c5c0b5;
+      background: #ffffff;
+      font-size: 14px;
+    }
+
+    .draft-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .draft-chip {
+      background: #ffffff;
+      border: 1px solid #cfc9bd;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .draft-chip button {
+      border: 0;
+      background: transparent;
+      color: #991b1b;
+      font-weight: 800;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .sum-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 6px;
+    }
+
+    .sum-text {
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .table-wrap {
+      border: 1px solid #d5d1c7;
+      border-radius: 6px;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 620px;
+    }
+
+    th,
+    td {
+      padding: 11px;
+      border-bottom: 1px solid #e4e0d6;
+      text-align: right;
+      font-size: 13px;
+    }
+
+    th {
+      background: #f3f1eb;
+      font-weight: 800;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    @media (max-width: 640px) {
+      .content {
+        padding: 12px;
+      }
+
+      .add-row {
+        grid-template-columns: 1fr;
+      }
+
+      .actions {
+        width: 100%;
+      }
+
+      .actions .btn {
+        flex: 1;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+    <header class="topbar">
+      <h1>الحساب</h1>
+      <div class="actions">
+        <button class="btn" type="button" id="prevPageBtn">السابق</button>
+        <div class="actions" id="listActions">
+          <a class="btn" href="./index.html">الرئيسية</a>
+          <button class="btn btn-primary" type="button" id="addSheetBtn">إضافة صفحة جديدة</button>
+        </div>
+        <div class="actions" id="editorActions" style="display:none;">
+          <button class="btn" type="button" id="backToSheetsBtn">خروج من الورقة</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="loader-wrap" id="loader" aria-label="جاري التحميل">
+        <svg class="spinner-svg" viewBox="0 0 50 50">
+          <circle class="spinner-track" cx="25" cy="25" r="20" fill="none" stroke-width="4"></circle>
+          <circle class="spinner-head" cx="25" cy="25" r="20" fill="none" stroke-width="4"></circle>
+        </svg>
+      </div>
+
+      <section class="sheets-grid" id="sheetsGrid"></section>
+
+      <section class="editor-view" id="editorView">
+        <div class="sheet-box">
+          <div class="sheet-head">
+            <div>
+              <h2 id="sheetHeading" style="margin:0 0 4px;">ورقة #1</h2>
+              <div id="sheetMeta" style="font-size:13px;color:#475569;font-weight:700;"></div>
+            </div>
+            <div id="sheetTotal" style="font-size:18px;font-weight:800;">الإجمالي: 0</div>
+          </div>
+
+          <div class="add-box">
+            <div class="add-row">
+              <input class="input" id="itemNameInput" type="text" placeholder="اكتب المنتج">
+              <input class="input" id="itemPriceInput" type="number" step="0.01" placeholder="السعر">
+              <button class="btn" type="button" id="addItemBtn">+</button>
+            </div>
+
+            <div class="draft-list" id="draftList"></div>
+
+            <div class="sum-bar">
+              <div class="sum-text" id="draftSum">المجموع: 0</div>
+              <div class="row-actions">
+                <button class="btn btn-primary" type="button" id="saveEntryBtn">حفظ في الورقة</button>
+                <button class="btn" type="button" id="cancelEditBtn" style="display:none;">إلغاء</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>المنتجات</th>
+                  <th>المجموع</th>
+                  <th>اليوم</th>
+                  <th>التاريخ</th>
+                  <th>الساعة</th>
+                  <th>إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="entriesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { db } from "./firebase.js";
+    import {
+      collection,
+      doc,
+      setDoc,
+      deleteDoc,
+      getDocs,
+      query,
+      where
+    } from "firebase/firestore";
+
+    const COLLECTION_NAME = "sheets";
+    const SHEET_TYPE = "accounts";
+
+    const loader = document.getElementById("loader");
+    const sheetsGrid = document.getElementById("sheetsGrid");
+    const editorView = document.getElementById("editorView");
+    const listActions = document.getElementById("listActions");
+    const editorActions = document.getElementById("editorActions");
+    const addSheetBtn = document.getElementById("addSheetBtn");
+    const prevPageBtn = document.getElementById("prevPageBtn");
+    const backToSheetsBtn = document.getElementById("backToSheetsBtn");
+
+    const sheetHeading = document.getElementById("sheetHeading");
+    const sheetMeta = document.getElementById("sheetMeta");
+    const sheetTotal = document.getElementById("sheetTotal");
+
+    const itemNameInput = document.getElementById("itemNameInput");
+    const itemPriceInput = document.getElementById("itemPriceInput");
+    const addItemBtn = document.getElementById("addItemBtn");
+    const draftList = document.getElementById("draftList");
+    const draftSum = document.getElementById("draftSum");
+    const saveEntryBtn = document.getElementById("saveEntryBtn");
+    const cancelEditBtn = document.getElementById("cancelEditBtn");
+    const entriesBody = document.getElementById("entriesBody");
+
+    function buildDateMeta(dateObj = new Date()) {
+      return {
+        day: dateObj.toLocaleDateString("ar-EG", { weekday: "long" }),
+        date: dateObj.toLocaleDateString("ar-EG", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }),
+        time: dateObj.toLocaleTimeString("ar-EG", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit"
+        })
+      };
+    }
+
+    async function fbLoadAccountSheets() {
+      const q = query(collection(db, COLLECTION_NAME), where("type", "==", SHEET_TYPE));
+      const snap = await getDocs(q);
+      const list = [];
+      snap.forEach((d) => list.push(d.data()));
+      list.sort((a, b) => Number(b.createdAt || b.id) - Number(a.createdAt || a.id));
+      return list;
+    }
+
+    async function fbSaveAccountSheet(sheet) {
+      await setDoc(doc(db, COLLECTION_NAME, sheet.id), {
+        ...sheet,
+        type: SHEET_TYPE,
+        updatedAt: Date.now()
+      });
+      return sheet;
+    }
+
+    async function fbDeleteAccountSheet(sheetId) {
+      await deleteDoc(doc(db, COLLECTION_NAME, sheetId));
+    }
+
+    async function fbDeleteAccountRow(sheet, rowId) {
+      const updatedRows = sheet.rows.filter(r => r.id !== rowId);
+      await fbSaveAccountSheet({ ...sheet, rows: updatedRows });
+      return updatedRows;
+    }
+
+    let sheets = [];
+    let openSheetId = null;
+    let editingRowId = null;
+    let draftItems = [];
+
+    function hideLoader() {
+      loader.classList.add("is-hidden");
+    }
+
+    function getOpenSheet() {
+      return sheets.find(s => s.id === openSheetId) || null;
+    }
+
+    function getOrderedSheets() {
+      return [...sheets].reverse();
+    }
+
+    function calcDraftSum() {
+      return draftItems.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
+    }
+
+    function renderDraft() {
+      draftList.innerHTML = draftItems.map((item, idx) => `
+        <span class="draft-chip">
+          ${item.name} (${item.price})
+          <button type="button" data-remove="${idx}">×</button>
+        </span>
+      `).join("");
+      draftSum.textContent = `المجموع: ${calcDraftSum()}`;
+    }
+
+    function resetDraft() {
+      draftItems = [];
+      editingRowId = null;
+      itemNameInput.value = "";
+      itemPriceInput.value = "";
+      saveEntryBtn.textContent = "حفظ في الورقة";
+      cancelEditBtn.style.display = "none";
+      renderDraft();
+    }
+
+    function exitEditorToSheets() {
+      openSheetId = null;
+      resetDraft();
+      renderSheetsGrid();
+    }
+
+    async function deleteSheetById(sheetId, sheetNum) {
+      const ok = window.confirm(`هل أنت متأكد من حذف ورقة #${sheetNum} بكل سطورها؟`);
+      if (!ok) return;
+
+      try {
+        await fbDeleteAccountSheet(sheetId);
+        sheets = sheets.filter(s => s.id !== sheetId);
+        if (openSheetId === sheetId) {
+          openSheetId = null;
+          resetDraft();
+        }
+        renderSheetsGrid();
+      } catch (err) {
+        console.error(err);
+        window.alert("تعذر حذف الورقة، حاول مرة أخرى.");
+      }
+    }
+
+    function renderSheetsGrid() {
+      hideLoader();
+      sheetsGrid.classList.add("is-visible");
+      editorView.classList.remove("is-open");
+      listActions.style.display = "flex";
+      editorActions.style.display = "none";
+
+      sheetsGrid.innerHTML = "";
+      const orderedSheets = getOrderedSheets();
+
+      orderedSheets.forEach((sheet, idx) => {
+        const sheetNum = idx + 1;
+        const rows = sheet.rows || [];
+        const total = rows.reduce((sum, r) => sum + (Number(r.total) || 0), 0);
+        const previewRows = rows.slice(-4);
+        const preview = previewRows.length
+          ? previewRows.map(r => `<div>${r.items.map(i => i.name).join(" + ")} — <b>${r.total}</b></div>`).join("")
+          : `<div style="color:#64748b;">ورقة فارغة — اضغط للفتح</div>`;
+
+        const card = document.createElement("article");
+        card.className = "paper-card";
+        card.style.animationDelay = `${idx * 55}ms`;
+        card.innerHTML = `
+          <div class="paper-top">
+            <span>ورقة #${sheetNum}</span>
+            <div class="paper-date">${sheet.day}<br>${sheet.date}</div>
+          </div>
+          <div class="paper-preview">${preview}</div>
+          <div class="paper-foot">
+            <span class="paper-foot-count">${rows.length} حساب</span>
+            <button class="btn btn-danger btn-sm" type="button" data-delete-sheet="${sheet.id}">حذف الورقة</button>
+            <span class="paper-foot-total">الإجمالي: ${total}</span>
+          </div>
+        `;
+        card.addEventListener("click", (e) => {
+          if (e.target.closest("[data-delete-sheet]")) return;
+          openSheetId = sheet.id;
+          resetDraft();
+          renderEditor();
+        });
+
+        const delSheetBtn = card.querySelector("[data-delete-sheet]");
+        delSheetBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          deleteSheetById(sheet.id, sheetNum);
+        });
+
+        sheetsGrid.appendChild(card);
+      });
+    }
+
+    function renderEditor() {
+      const sheet = getOpenSheet();
+      if (!sheet) {
+        renderSheetsGrid();
+        return;
+      }
+
+      hideLoader();
+      sheetsGrid.classList.remove("is-visible");
+      editorView.classList.add("is-open");
+      listActions.style.display = "none";
+      editorActions.style.display = "flex";
+
+      const orderedSheets = getOrderedSheets();
+      const idx = orderedSheets.findIndex(s => s.id === sheet.id);
+      sheetHeading.textContent = `الحساب — ورقة #${idx + 1}`;
+      sheetMeta.textContent = `${sheet.day} — ${sheet.date} — ${sheet.time}`;
+
+      const rows = sheet.rows || [];
+      const total = rows.reduce((sum, r) => sum + (Number(r.total) || 0), 0);
+      sheetTotal.textContent = `الإجمالي: ${total}`;
+
+      entriesBody.innerHTML = "";
+      rows.forEach((row, i) => {
+        const text = row.items.map(item => `${item.name} (${item.price})`).join(" + ");
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${i + 1}</td>
+          <td>${text}</td>
+          <td>${row.total}</td>
+          <td>${row.day}</td>
+          <td>${row.date}</td>
+          <td>${row.time}</td>
+          <td>
+            <div class="row-actions">
+              <button class="btn" type="button" data-edit="${row.id}">تعديل</button>
+              <button class="btn btn-danger" type="button" data-del="${row.id}">حذف</button>
+            </div>
+          </td>
+        `;
+        entriesBody.appendChild(tr);
+      });
+    }
+
+    function addDraftItem() {
+      const name = itemNameInput.value.trim();
+      const price = Number(itemPriceInput.value);
+      if (!name || Number.isNaN(price)) return;
+
+      draftItems.push({ name, price });
+      itemNameInput.value = "";
+      itemPriceInput.value = "";
+      renderDraft();
+      itemNameInput.focus();
+    }
+
+    addItemBtn.addEventListener("click", addDraftItem);
+    itemPriceInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addDraftItem();
+      }
+    });
+
+    draftList.addEventListener("click", (e) => {
+      const idxAttr = e.target.getAttribute("data-remove");
+      if (idxAttr === null) return;
+      draftItems.splice(Number(idxAttr), 1);
+      renderDraft();
+    });
+
+    saveEntryBtn.addEventListener("click", async () => {
+      const sheet = getOpenSheet();
+      if (!sheet || !draftItems.length) return;
+
+      const items = draftItems.map(i => ({ ...i }));
+      const total = items.reduce((sum, i) => sum + (Number(i.price) || 0), 0);
+      const meta = buildDateMeta(new Date());
+
+      if (editingRowId) {
+        sheet.rows = sheet.rows.map(r =>
+          r.id === editingRowId ? { id: editingRowId, items, total, ...meta } : r
+        );
+      } else {
+        sheet.rows.push({ id: String(Date.now()), items, total, ...meta });
+      }
+
+      await fbSaveAccountSheet(sheet);
+      resetDraft();
+      renderEditor();
+    });
+
+    cancelEditBtn.addEventListener("click", resetDraft);
+
+    entriesBody.addEventListener("click", async (e) => {
+      const sheet = getOpenSheet();
+      if (!sheet) return;
+
+      const editId = e.target.getAttribute("data-edit");
+      const delId = e.target.getAttribute("data-del");
+
+      if (editId) {
+        const row = sheet.rows.find(r => r.id === editId);
+        if (!row) return;
+        editingRowId = editId;
+        draftItems = row.items.map(i => ({ ...i }));
+        saveEntryBtn.textContent = "حفظ التعديل";
+        cancelEditBtn.style.display = "inline-block";
+        renderDraft();
+      }
+
+      if (delId) {
+        sheet.rows = await fbDeleteAccountRow(sheet, delId);
+        if (editingRowId === delId) resetDraft();
+        renderEditor();
+      }
+    });
+
+    async function createSheet() {
+      const now = Date.now();
+      const meta = buildDateMeta(new Date(now));
+      const sheet = {
+        id: String(now),
+        createdAt: now,
+        type: SHEET_TYPE,
+        day: meta.day,
+        date: meta.date,
+        time: meta.time,
+        rows: []
+      };
+      sheets.unshift(sheet);
+      renderSheetsGrid();
+
+      try {
+        await fbSaveAccountSheet(sheet);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    addSheetBtn.addEventListener("click", createSheet);
+
+    prevPageBtn.addEventListener("click", () => {
+      if (openSheetId !== null) {
+        exitEditorToSheets();
+      } else {
+        window.location.href = "./";
+      }
+    });
+
+    backToSheetsBtn.addEventListener("click", exitEditorToSheets);
+
+    async function init() {
+      try {
+        sheets = await fbLoadAccountSheets();
+      } catch (err) {
+        console.error(err);
+        sheets = [];
+      }
+
+      if (!sheets.length) {
+        hideLoader();
+        await createSheet();
+      } else {
+        renderSheetsGrid();
+      }
+    }
+
+    init();
+  </script>
+</body>
+
+</html>
